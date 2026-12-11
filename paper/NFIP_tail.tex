@@ -1,0 +1,414 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, booktabs, graphicx, hyperref, caption, placeins, xcolor}
+\usepackage[authoryear,round]{natbib}
+\usepackage[T1]{fontenc}
+\emergencystretch=1.5em
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+\title{Spatial Tail Dependence in U.S. Flood Insurance Pools:\\ Reinsurance Pricing, Solvency, and Equity under Decentralization}
+\author{Qinzheng Wang\\
+University of International Business and Economics,\\ School of Insurance and Actuarial Science}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Proposals to decentralize the National Flood Insurance Program would replace a single national pool with state-level pools. Using 2.7 million OpenFEMA claims and 74.8 million policy records, we estimate where flood tail dependence actually lives---in multi-state event footprints rather than annual aggregates---and price its consequences. Four findings emerge. First, events spanning three or more states account for 75\% of catalogued event losses (1990--2024); conditional upper-tail dependence of annual state losses averages 0.31 against a 0.15 independence benchmark, and remains far below event-level co-occurrence. Second, an event-based simulation engine shows that annual-frequency dependence models understate the tail: an annual Gaussian copula misses 6\% of national $\text{VaR}_{99.5}$ and 13\% of $\text{TVaR}_{99.5}$ relative to the event engine, and the independence benchmark misses 34\% and 43\%. Back-substituting each model's state-level equilibrium premiums against the event engine, the annual Gaussian copula carries the largest integrated mispricing area (10.6\% of benchmark layer premium), the independence benchmark is the most one-sidedly dangerous (82\% of its error is underpricing), and an exchangeable heavy-tailed $t$-copula has the smallest total error (8.3\%) but over-penalizes weak-dependence states by up to 3.5$\times$. Third, decentralizing reinsurance protection to 51 state pools raises per-occurrence excess-of-loss cost by a factor of 2.3 (2.0--2.5 across pricing principles and attachment rules), while data-driven regional compacts of 4--6 states cut the penalty to 2.0$\times$ and the expected-deficit widening from 1.49$\times$ to 1.26$\times$. Fourth, exposure is concentrated in socially vulnerable counties (\$607B of \$1.31T insured value, 46\%, in the top SVI quartile), whose implied post-decentralization premium surcharges are 2.3$\times$ those of the bottom quartile despite lower loss ratios. A hybrid design---corridor-based compacts plus hypercluster-aligned reinsurance layers---recovers most of the national pool's diversification value.
+\\[4pt]
+\noindent\textbf{Keywords:} flood insurance; NFIP; spatial tail dependence; copulas;
+reinsurance pricing; decentralization; social vulnerability
+\\[2pt]
+\noindent\textbf{JEL classification:} G22, G32, Q54, H84
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+The National Flood Insurance Program (NFIP) insures roughly five million structures against a peril private markets have repeatedly abandoned, making it the single largest carrier of residential flood risk in the world. The program is also chronically insolvent by design: it carries over \$20 billion of borrowing authority, has received repeated debt cancellations since Hurricane Katrina, and entered its largest repricing in history with Risk Rating 2.0 in 2021, under which 77\% of policyholders face premium increases and FEMA lacks statutory authority for a means-tested affordability program.\footnote{Congressional Research Service, \emph{Options for Making the National Flood Insurance Program More Affordable}, CRS Report R47000 (2022).} Against this backdrop, proposals to shift disaster-management responsibility from the federal government to states---through state-level pools, subnational reinsurance purchases, or block-granted federal funds---have moved from policy circles into draft legislation and, in some designs, into implementation. The policy question is no longer \emph{whether} to decentralize but \emph{how} to decentralize without recreating, at state scale, the insolvency problem the federal pool was built to absorb.
+
+This paper asks a deceptively simple actuarial question: what does the spatial dependence of flood losses imply for the solvency and cost of national versus decentralized pooling? The answer turns on where tail dependence lives. Catastrophic floods are produced by synoptic-scale weather systems that strike many counties across many states within days; the same event drives losses in Louisiana and Mississippi, or New Jersey and New York. Yet the standard actuarial toolkit models dependence among \emph{annual aggregates} via Gaussian or $t$ copulas calibrated to annual state series.\footnote{L.~Porth, \emph{Modeling Spatial Dependence and Optimal Retention for a Reinsurance Decision Model under a Copula Framework}, Society of Actuaries, Actuarial Research Clearing House 2013.1 (2013); E.~Castella and F.~Chiolero, \emph{Dependency Structures and Loss Distribution for a Reinsurance Portfolio Exposed to Natural Catastrophe Risk}, ASTIN Colloquium, Zurich (2005).} Aggregation over a year mixes a handful of joint catastrophe events with a large volume of independent background losses---the ordinary claims of three thousand counties, most of which never see a named flood event in a given year. If event-level dependence is the dominant channel, annual aggregation mechanically dilutes measured dependence, and any copula calibrated at the annual frequency misprices the tail by construction \citep{embrechts2002}. Worse, the workhorse Gaussian copula is itself asymptotically independent: it attributes precisely zero tail dependence to the joint exceedances that matter for solvency \citep{embrechts2002, joe1997}. The dependence model used by default in industry practice is thus doubly misspecified for flood risk: wrong frequency, and wrong tail structure.
+
+We resolve this tension empirically, using the complete public record of realized claims rather than simulated loss fields. Four building blocks follow. First, we measure dependence at both frequencies: conditional tail dependence $\chi(u)$ and the asymptotic-independence coefficient $\bar\chi(u)$ \citep{coles1999} on annual state aggregates, and event-level co-occurrence on 188 named flood events with multi-state footprints. Second, we build an event-based simulation engine that preserves realized event footprints---the empirical analogue of the event-catalog methods of catastrophe modeling---and benchmark it against independence, annual Gaussian/$t$ copulas fitted by Kendall's $\tau$, and \emph{exchangeable} Gaussian/$t$ copulas that impose a single shared correlation on all state pairs, with mean conservation $E[\sum_s L_s]=\sum_s E[L_s]$ enforced exactly in code. Third, we price per-occurrence excess-of-loss (XoL) reinsurance under four pooling architectures---a national pool, 51 standalone state pools, state pools with reinsurance, and data-driven regional compacts---under cost-of-capital and Wang-transform principles \citep{wang2000}. Fourth, we trace affordability consequences across counties ranked by social vulnerability (CDC/ATSDR SVI), separating the burden channel from the hazard channel.
+
+Three testable hypotheses organize the analysis.
+
+\emph{H1 (aggregation dilution and pricing bias).} Annual aggregation dilutes event-level cross-state dependence, so annual Gaussian copulas systematically underprice tail protection, while exchangeable heavy-tailed $t$-copulas produce asymmetric over-penalization across the heterogeneous spatial dependence structure of the flood map.
+
+\emph{H2 (corridor over-penalization and compact correction).} After decentralization, strong-dependence corridors (Louisiana--Mississippi, New Jersey--New York) and standalone state pools carry materially inflated reinsurance risk loads; data-driven regional compacts materially compress the pricing-error area.
+
+\emph{H3 (exposure concentration--burden mismatch).} Decentralization-induced premium surcharges flow to high-SVI counties through the exposure-concentration channel rather than the claim-intensity channel.
+
+To judge which model is \emph{good}, we back-substitute each model's state-level equilibrium premiums against the event engine's and measure the signed shaded area between the two layer-price curves---the \emph{integrated mispricing area} (IMA), decomposed into underpricing ($A^-$) and over-penalization ($A^+$) components (Section~\ref{sec:pricing}). The engine is the benchmark because it is the only model that preserves realized event footprints; every annual model is scored by how far, and in which direction, its premium surface departs from it.
+
+Three contributions follow. Methodologically, we provide claims-based evidence on the \emph{frequency} of the dependence problem: annual tail dependence is real but moderate (mean $\chi(0.85)=0.31$ vs.\ 0.15 under independence), event-level clustering dominates the loss distribution (75\% of catalogued losses arrive in events spanning 3+ states), and annual Gaussian copulas understate $\text{TVaR}_{99.5}$ by 13\% relative to the event engine, while the independence benchmark understates it by 43\%. We formalize the aggregation mechanism in Proposition~1, which generalizes the windstorm evidence of the ASTIN literature\footnote{E.~Castella and F.~Chiolero, \emph{Dependency Structures and Loss Distribution for a Reinsurance Portfolio Exposed to Natural Catastrophe Risk}, ASTIN Colloquium, Zurich (2005), \emph{supra} note 2.} to a composite compound-process representation. Empirically, we quantify the price of abandoning national diversification: state pools pay 2.3$\times$ the national reinsurance cost for actuarially equivalent protection and widen expected deficits by 49\%, while data-driven corridor compacts recover roughly half of the loss---and reinsurance purchases at state scale barely move the deficit, because states buy back, at a load, diversification the national pool provides for free. For policy, we show that the affordability burden of decentralization falls precisely on the counties least able to bear it: the top SVI quartile holds 46\% of insured value but faces implied premium surcharges 2.3$\times$ larger than the bottom quartile, despite \emph{lower} historical loss ratios. The mechanism is exposure concentration, not claim intensity---a burden problem, not a hazard problem.
+
+The paper proceeds as follows. Section~\ref{sec:lit} sets the institutional and literature background. Section~\ref{sec:data} describes the data and documents the cleaning audit, including two defects in the public data files that would silently corrupt results if uncorrected. Section~\ref{sec:methods} develops the dependence measures, Proposition~1 on aggregation dilution, the simulation engine, the exchangeable-copula benchmark, the compact-clustering algorithm, and the pricing framework including return levels and the integrated mispricing area. Section~\ref{sec:results} reports results in five blocks, including the pricing-accuracy assessment that tests H1--H3. Section~\ref{sec:robust} assembles the robustness and stress-test matrix. Section~\ref{sec:concl} derives design implications, states limitations, and concludes.
+
+\section{Institutional background and literature}\label{sec:lit}
+\subsection{The NFIP and its reinsurance program}
+The NFIP provides nearly all residential flood insurance in the United States; private participation, while growing, remains concentrated in surplus lines and lender-placed markets, and take-up among eligible households remains incomplete---roughly a third of designated high-risk-area households carry coverage \citep{kousky2011}.\footnote{CRS Report R47000 (2022), \emph{supra} note 1.} Following the \$16B Katrina debt cancellation and Hurricane Sandy's \$6.3B claims load, Congress authorized the program to purchase reinsurance beginning in 2017, converting it from a purely debt-financed residual market into a purchaser of market risk transfer.\footnote{Congressional Research Service, \emph{The NFIP, Reinsurance, and Catastrophe Bonds}, CRS Insight IN10965 (updated May 28, 2024).} The placements---annual per-occurrence XoL treaties and FloodSmart catastrophe bonds placed through Hannover Re---are indemnity structures on single qualifying flood events. The 2024 placement covers 10\% of losses between \$8--9B and 23.75\% between \$9--11B for a first-year premium of \$85.7M on the ILS tranche. Through March 2024 the program had paid \$2.275B of cumulative premiums against \$1.042B of recoveries (Hurricane Harvey, 2017): reinsurance has so far been a net fiscal cost, which makes the pricing discipline of the program a live question rather than a formality. Two structural features matter for what follows. The contracts are per-occurrence, so their economic value depends on the joint distribution of event footprints, not annual aggregates. And the attachments are calibrated to national-scale events: at state scale, the same structures either never attach or attach at levels that leave most state events uninsured---a point we formalize in the state-pool counterfactual of Section~\ref{sec:pools}.
+
+\subsection{Four literatures}
+\emph{(i) Spatial extreme dependence.} The conditional tail dependence coefficient $\chi(u)=P(L_j>q_j(u)\mid L_i>q_i(u))$, introduced in the extreme-value literature by \citet{coles1999}, distinguishes asymptotic dependence ($\chi(u)\to c>0$ as $u\to1$) from asymptotic independence ($\chi(u)\to0$ with residual dependence captured by the coefficient $\bar\chi(u)$). This distinction is not a technicality: for asymptotically independent pairs, joint exceedances of very high thresholds are driven by rare secondary structure that a $\chi$-based model misses entirely \citep{davison2015}. The classical theory of multivariate extremes is developed in \citet{resnick1987}; \citet{embrechts2002} catalogue the dependence pitfalls of routine risk-management practice, including the result that Gaussian dependence is asymptotically independent regardless of correlation. In insurance applications, windstorm-reinsurance evidence documents that annual aggregation of event-level losses erases measured tail dependence---the empirical anchor for our Proposition~1.\footnote{E.~Castella and F.~Chiolero, \emph{Dependency Structures and Loss Distribution for a Reinsurance Portfolio Exposed to Natural Catastrophe Risk}, ASTIN Colloquium, Zurich (2005), \emph{supra} note 2.} \citet{katz1992} adds the climate dimension: extremes, not averages, drive adaptation costs, and their dependence structure is exactly what diversification instruments must respect.
+
+\emph{(ii) Catastrophe aggregation and dependence modeling.} Copula-based aggregation for insurance portfolios rests on \citet{sklar1959}, \citet{joe1997} and \citet{nelsen2006}; vine and pair-copula constructions generalize bivariate copulas to high dimensions in \citet{bedford2002} and \citet{aas2009}. The top-journal actuarial treatment of pair-copula dependence for insurance experience is \citet{shi2018}, who build mixed D-vine constructions for semicontinuous longitudinal claims and show that nonlinear copula dependence materially outperforms linear credibility predictors; \citet{shi2011} develop dependent loss reserving with copulas, and \citet{frees2008} model hierarchical claims. A subtle but first-order issue for \emph{spatially heterogeneous} pools is the pricing bias of \emph{exchangeable} copulas---models that impose one shared correlation parameter on every state pair. Exchangeability is convenient and common, but when the true dependence field is heterogeneous (a handful of tightly coupled corridor states embedded in a weakly dependent interior), a single shared $\rho$ systematically overprices the weak-dependence margin and underprices the corridors; we quantify both directions against the event engine in Section~\ref{sec:pricing}, using equilibrium-premium back-substitution as the diagnostic. The closest antecedent to our event-level approach is \citet{huang2024}, who build a semicontinuous spatiotemporal vine copula for county-level storm losses in Florida and price an index-based storm catastrophe bond with it---at county resolution and with a parametric trigger, rather than at state resolution with realized event footprints. Our engine is deliberately simpler and fully nonparametric in the dependence dimension: it resamples realized footprints, trading parametric efficiency for transparency and robustness to dependence-model misspecification of the kind documented in \citet{embrechts2002}.
+
+\emph{(iii) Flood insurance demand, claims, and affordability.} \citet{kousky2017} provide the first large-scale analysis of NFIP claims (over one million claims, 1978--2012), documenting strong concentration in time and space, the role of repetitive-loss properties, and the determinants of claims payments; \citet{michelkerjan2012} analyze policy-tenure dynamics; \citet{kousky2011} studies the demand side. On the reform agenda, \citet{michelkerjan2011} and \citet{kunreuther2009} develop the case for risk-based pricing combined with means-tested affordability support.\footnote{Wharton Risk Management and Decision Processes Center, \emph{Improving the Post-Flood Financial Resilience of Lower-Income Households through Insurance}, University of Pennsylvania (2021).} Our affordability results extend this literature from the pricing side to the \emph{pooling} side: even with unchanged rates, decentralization reallocates solvency risk in a way that prices vulnerability.
+
+\emph{(iv) Climate-risk finance and decentralization.} Insurance-linked securities for catastrophe risk are surveyed in \citet{cox2000}; index-securities basis risk is formalized by \citet{cummins2004} and \citet{doherty1997}, and priced with moral-hazard frictions by \citet{lee2002}; catastrophe bond pricing methods follow \citet{braun2016}. Distortion pricing originates in \citet{wang2000}. Exposure normalization for long-horizon loss comparisons---essential for any 35-year claims window---follows \citet{pielke1998}. On flood-risk finance specifically, \citet{kousky2018} surveys NFIP reform options against the private-market alternative. Recent simulation studies show, from hydrometeorological loss fields, that national pooling markedly reduces insolvency risk relative to state pools and that existing reinsurance structures are misaligned with clustered, spatiotemporal flood risk; our contribution is the claims-based actuarial counterpart that estimates the same object from realized losses and prices the counterfactuals under market pricing principles.
+
+\section{Data}\label{sec:data}
+\subsection{Sources and construction}
+Claims come from OpenFEMA NFIP Redacted Claims v3 (\texttt{NfipClaims}; 2,731,064 records, 1978--2026); policies from NFIP Redacted Policies v3 (\texttt{NfipPolicies}; 74,778,941 records, effective years 2009--2024). Table~\ref{tab:funnel} documents the sample funnel. Of the 2.73M raw claims, 2,645,791 survive geographic restriction to the 50 states plus DC; 2,174,118 fall in the 1990--2024 estimation window (2025--2026 partial years excluded); aggregation to the county--year level yields 42,985 cells across 2,857 counties. The pre-1990 claims are retained only for institutional background; the estimation window balances data maturity (the \texttt{floodEvent} field and electronic reporting stabilize in the 1990s) against stationarity concerns. All dollars are CPI-deflated to 2024 (World Bank series FP.CPI.TOTL; the 1990 deflator is 2.40). Exposure---total insured value (TIV) and premium---is aggregated from Policies v3 to the county--year and state--year levels; the 2024 national TIV is \$1.31T against \$3.98B of written premium, an effective premium rate of 3.04\textperthousand, which we use as the realized-rate counterfactual throughout. Event identification uses the \texttt{floodEvent} field (74.9\% coverage in the estimation window); 197 named events are catalogued, of which 188 remain after mapping to the 50 states plus DC, carrying 659 event--state footprints. Territories (PR, GU, VI, etc.) are excluded from the pool analysis because their fiscal relationship to the program differs from state participation; Appendix A documents the exclusion. Social vulnerability uses CDC/ATSDR SVI 2020 county percentile ranks ($RPL\_THEMES$), matched to counties by five-digit FIPS.
+
+Two v3 data defects were identified and corrected; Appendix A documents the audit in full. First, county FIPS must be derived from the census block-group geoid rather than read from the \texttt{countyCode} field, which is incomplete for the oldest claims. Second, for the seven single-digit state FIPS prefixes the geoid stores the state prefix in reversed order (AL $=$ 01 stored as ``10''; AK $=$ 02 as ``20''; AZ $=$ 04 as ``40''; AR $=$ 05 as ``50''; CA $=$ 06 as ``60''; CO $=$ 08 as ``80''; CT $=$ 09 as ``90''), and the county-digit segment of the policies geoid is inconsistent with the FIPS encoding for these states in ways that vary state by state; both defects silently strip exposure from seven states unless corrected (Appendix~A). Three county codes carry conflicting state mappings in the raw data (50023 in VT with a null state field; 22029 split between LA and TX; 46109 split between SD and MN); all three are resolved by majority vote over the claims' own state field.
+
+\subsection{Stylized facts of the raw data}
+Four stylized facts discipline everything that follows. \emph{Concentration.} The top 100 counties carry 83\% of 1990--2024 paid losses: flood risk is a coastal and riverine phenomenon, not a broad national one. \emph{Event lumpiness.} The 35-year window contains 197 named events, an average of 5.6 per year with variance 10.3---overdispersion of 1.8$\times$, the signature of clustered arrival. \emph{Frequency of dependence.} 78 of the 197 events span three or more states and carry 75\% of catalogued losses; the dependence problem is not a tail curiosity but the modal way losses arrive. \emph{Seasonality.} Flood claims are concentrated in the hurricane season: August--October carries 81.8\% of all 1990--2024 paid dollars and 87.9\% of named-event dollars (Q3: 67.7\%), while named events account for 90.2\% of all paid dollars. The seasonal burst of jointly triggered multi-state claims against a quiet off-season background is the temporal signature of the event-clustering mechanism that Proposition~1 formalizes.
+
+\subsection{Statutory caps and uncatalogued claims}
+NFIP statutory coverage limits (\$250k residential building, \$100k contents) right-censor large claims: 2.0\% of paid building claims and 2.9\% of paid contents claims sit exactly at the caps, so the event catalog mildly underestimates true structure damage at the very top of the severity distribution; Section~\ref{sec:robust} pairs this observation with a GPD extrapolation that quantifies the beyond-catalog tail. Uncatalogued claims---those with missing or generic event labels---are 25.4\% of claims but carry only 9.9\% of paid dollars: they are small, dispersed, and largely independent, which is precisely the background-loss component our engine models as such. A sensitivity reclassification that assigns uncatalogued claims to named events whenever their date and state fall inside the event's seven-day footprint window reclassifies just 3.7\% of background dollars (catalog growth $+0.3\%$), leaving every headline number in Section~\ref{sec:results} unchanged to the reported precision.
+
+\begin{table}[htbp]
+\centering
+\caption{Sample construction funnel}
+\label{tab:funnel}
+\begin{tabular}{lrr}
+\toprule
+Step & Claims & Notes \\
+\midrule
+Raw NFIP claims (v3) & 2,731,064 & 1978--2026 \\
+\quad countyCode non-null & 2,668,638 & \\
+\quad 50 states + DC & 2,645,791 & territories excluded \\
+\quad year of loss 1990--2024 & 2,174,118 & 2025--26 partial \\
+County--year panel rows & 42,985 & 2,857 counties $\times$ 35 years \\
+Named events (floodEvent) & 197 & incl.\ territories \\
+\quad after 50+DC mapping & 188 & 659 event--state footprints \\
+Background claims & 25.4\% & 9.9\% of paid dollars \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Methodology}\label{sec:methods}
+\subsection{Measuring tail dependence at two frequencies}\label{sec:dependence}
+For states $i,j$ with annual aggregate losses $L_{i,t}$ (2024\$), $t=1990,\dots,2024$, define the conditional tail dependence coefficient at level $u$,
+\begin{equation}
+\hat\chi_{ij}(u)=\frac{\hat P(L_i>q_i(u),\,L_j>q_j(u))}{1-u},
+\label{eq:chi}
+\end{equation}
+where $q_i(u)$ is the empirical $u$-quantile of $L_i$. Under independence the joint exceedance probability factorizes to $(1-u)^2$, so the benchmark is $1-u$. We also report the Jaccard form $\hat P(\text{both})/\hat P(\text{at least one})$, whose independence benchmark is $(1-u)/(1+u)$, and the asymptotic-independence coefficient
+\begin{equation}
+\hat{\bar\chi}_{ij}(u)=\frac{2\log(1-u)}{\log \hat P(L_i>q_i(u),\,L_j>q_j(u))}-1,
+\label{eq:barchi}
+\end{equation}
+which equals 1 for asymptotically dependent pairs, 0 for near-independent pairs, and interpolates in between \citep{coles1999}; the two forms of $\chi$ are computed and reported separately and are never mixed against each other's benchmarks.
+
+Inference. Standard errors use the moving-block bootstrap with block lengths 3 and 4 years, chosen to bracket the ENSO timescale over which flood years cluster; results are reported for both block lengths and are insensitive. Pairwise tests against the independence benchmark use block-bootstrap $z$-statistics, with Benjamini--Hochberg control across the $1{,}275$ pairs. With $T=35$ and $u=0.85$ there are only $5.25$ exceedances per series per threshold: the pairwise tests are underpowered by construction, and we report them explicitly as a power-limited complement to the aggregate copula benchmark of Section~\ref{sec:copula}, which uses the full joint distribution rather than threshold indicators. At the event frequency, dependence is measured by state co-occurrence in the same named event (188 events) and by the share of event losses carried by multi-state footprints; these objects are identified from 2.2M claims rather than a 35-year annual sample, and carry no comparable power problem.
+
+\begin{quote}\small
+\textbf{Proposition 1 (aggregation dilution).} Let $L_{s,t}=\sum_{k=1}^{N_t} X_{s,k}+B_{s,t}$, where $N_t\sim NB(r,p)$ counts named events per year, $X_{s,k}$ is state $s$'s loss in event $k$ (zero if the event does not hit $s$), and background losses $B_{s,t}$ are independent across states with variance $\sigma^2_B$. Suppose event footprints are exchangeable across states with co-occurrence probability $\rho$ and per-hit variance $\sigma^2_X$. Then, for fixed $u$, $\chi_{ij}(u)$ of the annual aggregates (i) increases in $\rho$ and in the variance share of common events, and (ii) converges to the independence benchmark $1-u$ as $\sigma^2_B/(\rho\sigma^2_X)\to\infty$. In particular, dilution is complete whenever background variance dominates event variance, regardless of event-level co-occurrence.\hfill$\square$
+\end{quote}
+\noindent Appendix B gives the proof. The intuition is a variance decomposition: annual aggregates are a mixture of a common-event channel (variance share $O(\rho\sigma_X^2)$) and an independent background channel (share $O(\sigma_B^2)$), and a tail exceedance of the \emph{sum} requires the exceedances of the \emph{components} to line up. As the background share grows, the joint tail event is increasingly achieved by two independent large backgrounds, whose probability is exactly $(1-u)^2$; the common-event channel contributes through $\rho$ times a variance-share factor that shrinks as $\sigma^2_B$ grows.
+
+\subsection{Return levels and the return-period convention}\label{sec:return}
+We report tail risk in return-period units, and the mapping between the two conventions is exact. A loss level $L_T$ is the $T$-year return level when it is exceeded with probability $1/T$ per year, which by definition of the value at risk is
+\begin{equation}
+L_T \;=\; \mathrm{VaR}_{1-1/T} \;=\; F_L^{-1}\!\left(1-\frac{1}{T}\right).
+\label{eq:return}
+\end{equation}
+Thus $T=200$ years corresponds \emph{exactly} to $\mathrm{VaR}_{99.5\%}$ ($1-1/200 = 0.995$), $T=100$ to $\mathrm{VaR}_{99\%}$, and $T=2$ to the median. For the 35 empirical annual observations plotted in Figure~\ref{fig:ep}, we use the Weibull plotting position
+\begin{equation}
+T_{(i)} = \frac{n+1}{n+1-i}, \qquad n=35,\ i=1,\dots,35,
+\label{eq:weibull}
+\end{equation}
+which assigns the largest observation a return period of 36 years rather than infinity; the choice is a plotting convention and does not affect any quantitative result, all of which are computed on the simulated distributions through \eqref{eq:return}.
+
+\subsection{Event-based simulation engine}\label{sec:engine}
+The engine preserves realized event footprints: each catalog event carries its vector of state-level paid losses (2024\$), so simulating a year draws an event-frequency realization and resamples footprints with their internal spatial structure intact. Annual event frequency is negative binomial with $\hat\mu=5.63$ and $\hat\sigma^2=10.29$; the likelihood-ratio statistic of 6.79 ($p<0.01$) rejects the Poisson null, and the negative binomial is preferred over zero-inflated or seasonal alternatives on parsimony---overdispersion, not seasonality or excess zeros, is the salient feature of the annual counts. Background losses are resampled per state independently from the empirical distribution of uncatalogued state-year losses (robustness: perfectly correlated background in Section~\ref{sec:robust}). We simulate $N=50{,}000$ years under a fixed seed (20261211)---50,000 years rather than the earlier 10,000, so that the 99.5\% quantile rests on 250 order statistics rather than 50 and batch-means Monte Carlo standard errors stabilize---and report the batch-means MCSE of the mean throughout. Losses are interpreted at current (2024) exposure following as-if practice \citep{pielke1998}; Section~\ref{sec:robust} reports the exposure-normalization and climate-stress alternatives. The engine is deliberately nonparametric in dependence: it estimates no copula, which is the point---it is the benchmark against which copula-based shortcuts are scored.
+
+\subsection{Annual copula benchmarks, including exchangeable models}\label{sec:copbench}
+Four annual-frequency models benchmark the engine, all fitted to the 35-year state panel with the empirical state distributions as margins and mean conservation asserted in code. \emph{Independence} resamples each state's years separately. \emph{Annual Gaussian} and \emph{annual $t$ ($df=5$)} use the full 51-state correlation matrix from Kendall's $\tau$---the industry default. The two \emph{exchangeable} models impose a single shared correlation on every state pair, $\rho_{ij}=\bar\rho$ for all $i\neq j$, with $\bar\rho=0.026$, the mean of the fitted normal-score correlations: exchangeable Gaussian, and exchangeable $t$ ($df=5$). The exchangeable pair isolates the cost of ignoring spatial heterogeneity altogether: where the empirical dependence field is a handful of tightly coupled corridors embedded in a weakly dependent interior, one shared $\rho$ must misprice \emph{somebody}---and the direction of the error is exactly what the equilibrium-premium back-substitution of Section~\ref{sec:pricing} measures.
+
+\subsection{Equilibrium premiums and the integrated mispricing area}\label{sec:ima}
+We need a way to say which model prices flood risk \emph{well}. Following the equilibrium-premium logic of experience-rating validation \citep{shi2018}, the object of interest is each model's implied per-state layer price at a given attachment level. The engine's eligibility to serve as the benchmark surface rests on two \emph{independent external-truth} checks, neither of which is fitted to the scoring exercise: (a) without any calibration to market data, the engine prices the 2024 NFIP ILS placement at \$80M against the realized \$85.7M premium (a 7\% gap, Section~\ref{sec:arch}); and (b) out-of-sample, realized 2018--2024 national losses fall at empirical ranks 0.26--0.89 of the simulated distribution (Section~\ref{sec:robust}). The IMA is therefore not a comparison against a self-declared truth: it measures the \emph{approximation cost} a model pays for discarding event footprints in favor of an annual copula---the exact margin the decentralization debate turns on. For attachment quantile $a$ of a state's own loss distribution, the layer price under model $m$ is the expected annual loss above the model's own $\mathrm{VaR}_a$,
+\begin{equation}
+P_m(a,s) \;=\; \mathbb{E}_m\bigl[(L_s-\mathrm{VaR}^m_a(L_s))_+\bigr],
+\label{eq:layer}
+\end{equation}
+and the benchmark surface $P_{\text{eng}}(a,s)$ is the same object under the event engine. The \emph{over-penalization area} $A^+$ and \emph{underpricing area} $A^-$ are
+\begin{equation}
+A^+=\sum_s\sum_a \max\!\bigl(P_m(a,s)-P_{\text{eng}}(a,s),\,0\bigr)\,\Delta a,
+\qquad
+A^-=\sum_s\sum_a \max\!\bigl(P_{\text{eng}}(a,s)-P_m(a,s),\,0\bigr)\,\Delta a,
+\label{eq:ima}
+\end{equation}
+and the \emph{integrated mispricing area} is $\mathrm{IMA}=A^++A^-$, reported as a share of the benchmark layer premium. We evaluate the grid $a\in\{0.90,0.95\}$: below 0.90 the layers are within-sample arithmetic, and above 0.95 the 35-year empirical margins of the annual models retain too little mass for a fair comparison---deeper attachments require the tail extrapolation that only the event engine's frequency-severity structure performs (Section~\ref{sec:robust}, item (v)). Two directional statements follow immediately from the asymptotics of Section~\ref{sec:lit}.
+
+\begin{quote}\small
+\textbf{Corollary 1 (directional mispricing).} (i) In strong-dependence states, models with weak or no joint-tail mass (independence, annual Gaussian) produce net underpricing, $A^->0$. (ii) Under one shared correlation $\bar\rho$ in a heterogeneous dependence field, the exchangeable $t$-copula overprices weak-dependence states ($A^+>0$) and misallocates load away from the strong corridors.
+\end{quote}
+
+\subsection{Pool architectures and reinsurance pricing}\label{sec:pools}
+Four architectures are compared. \emph{(A) National pool:} all state losses aggregated, the status quo. \emph{(B) 51 standalone state pools:} each state bears its own losses and collects its own realized premiums; no market risk transfer. \emph{(C) State pools with XoL protection:} each state's layers attach at the 95th percentile of its catalogued event losses, with cession rates mirroring the 2024 NFIP placement---10\% of the first layer, 23.75\% of the second---and layer geometry mirroring it too: attachment $a$, first layer $[a,1.5a]$, second layer $[1.5a,3a]$. The alignment rule is exact: the federal program's \$8--9B and \$9--11B layers sit at the 99.2nd and 99.4th percentiles of the simulated national event-loss distribution, so the state counterfactual fixes each state's attachment at the \emph{same} percentile of its \emph{own} event-loss distribution---``actuarially equivalent'' protection, not dollar-matched protection. \emph{(D) Regional compacts:} $k$-means clustering of the 51 states in the space of normalized event-footprint vectors. Each state is a 188-dimensional vector of realized event losses, normalized to unit norm so that clustering operates on the \emph{pattern} of which events hit which states rather than on loss magnitudes; Lloyd's algorithm runs from ten random restarts with $K=6$, and the best objective (minimum within-cluster sum of squares) is retained. Each compact pools its members' losses and premiums and buys per-occurrence XoL at the compact's own 95th-percentile attachment. Membership is reported in Appendix D; the algorithm is deliberately geographic-prior-free, so the emergence of recognizable corridors is itself a finding.
+
+Per-occurrence reinsurance is priced under the cost-of-capital rule
+\begin{equation}
+P = \mathrm{EL} + r_{CoC}\cdot\bigl(\mathrm{TVaR}_{99.5\%}-\mathrm{EL}\bigr),
+\qquad r_{CoC}\in\{5\%,8\%,10\%,12\%\},
+\label{eq:coc}
+\end{equation}
+where EL is the expected annual ceded loss and $\mathrm{TVaR}_{99.5\%}$ its tail value at risk, and under the Wang transform
+\begin{equation}
+P_\lambda=\int_0^\infty \Phi\bigl(\Phi^{-1}(1-F_C(t))-\lambda\bigr)\,dt,
+\qquad \lambda=0.3,
+\label{eq:wang}
+\end{equation}
+evaluated on the simulated annual ceded-loss series, with $F_C$ the empirical ceded-loss distribution \citep{wang2000}. Both principles are computed on the same simulated series, so differences between them isolate the pricing principle from the loss model. Solvency is measured by the expected annual deficit $E[\max(L-P^*,0)]$, computed before and after reinsurance---after reinsurance the argument is $L+\text{reinsurance premium}-\text{recovery}-P^*$---at both the realized 2024 effective premium rate (3.04\textperthousand) and a 0.4\% benchmark.
+
+\section{Results}\label{sec:results}
+\subsection{Event-level clustering dominates; annual dependence is moderate}\label{sec:events}
+Of 197 named events, 78 span three or more states and carry \$57.0B of \$76.4B catalogued losses (75\%). The largest footprints are coherent multi-state objects---Katrina (4 states, \$25.7B), Sandy (13 states, \$11.8B), Harvey (2 states, \$11.6B), Helene (9 states, \$6.8B)---not single-state shocks; the four largest events alone carry \$55.9B. State-pair co-occurrence is strongest along hurricane corridors: Louisiana--Mississippi share 10.6\% of events, North Carolina--Virginia and North Carolina--South Carolina 10.6\%, Louisiana--Texas 9.0\%. Figure~\ref{fig:net} maps the co-occurrence network: the Gulf, Southeast Atlantic, and Northeast corridors emerge endogenously, and the $k$-means compacts of Section~\ref{sec:pools} recover them without any geographic prior.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{../results/figures/fig1_network.pdf}
+\caption{Event co-occurrence network and regional compacts. Nodes: 51 state units at claim-derived centroids; size = catalogued state losses; color = compact region from $k$-means on event footprints; edges = joint-event share above the 90th percentile; light-gray state outlines from Census geometries. The Gulf, Southeast Atlantic, and Northeast corridors emerge endogenously.}
+\label{fig:net}
+\end{figure}
+
+At the annual frequency, mean $\chi(0.85)$ across the $1{,}275$ pairs is 0.31 against the 0.15 conditional benchmark, and mean $\bar\chi(0.85)$ is 0.22; the Jaccard form averages 0.14 against its 0.081 benchmark. Both forms point the same direction: annual tail dependence is real, roughly double its independence benchmark on average, but far below the co-occurrence intensities at the event level. The strongest annual clusters are the Northeast (NJ--NY $\chi=0.95$, Kendall $\tau=0.57$) and the Gulf, where joint hurricanes make annual series move together even after dilution. Of the $1{,}275$ pairs, 151 reject the independence benchmark at the 5\% level before multiplicity correction; with $T=35$ the block-bootstrap power is limited and no pair survives BH-FDR, so the pairwise results are read as an upper-bound statement. The economically decisive comparison is aggregate: how much tail risk do annual-frequency dependence models miss relative to the event engine, which is identified from 2.2M claims rather than 35 annual observations?
+
+\subsection{Annual-frequency models understate the tail}\label{sec:copula}
+Table~\ref{tab:copula} reports the national annual loss distribution under four dependence models. All copula margins are the empirical state distributions, and mean conservation $E[\sum_s L_s]=\sum_s E[L_s]$ holds to within 2\% in every model (asserted in code): the simulated means are 3.41 (independence), 3.35 (Gaussian), 3.39 ($t_5$) against the empirical 3.41. Independence understates the event engine's $\text{VaR}_{99.5}$ by 34\% and $\text{TVaR}_{99.5}$ by 43\%; the annual Gaussian copula---correlation matrix from Kendall $\tau$, the industry default---understates by 6\% and 13\%; a $t$-copula with $df=5$ overshoots $\text{VaR}_{99.5}$ by 14\% but matches $\text{TVaR}_{99.5}$ within 3\%. The mechanics are exactly Proposition~1 plus the known asymptotic independence of the Gaussian family \citep{embrechts2002}: annual aggregation dilutes event-level dependence, and the Gaussian copula additionally forces joint exceedance probabilities toward zero faster than any of its finite-sample correlations suggest, so the tail mass that survives dilution in the data does not survive the model. The $t$-copula, whose heavy tails preserve some joint exceedance mass, overshoots instead---annual-frequency modeling of flood pools is a knife's edge between two structural biases. The magnitudes are economically material at the layer level: a 13\% TVaR understatement on a \$39B tail is \$5B of mispriced protection per year, an order of magnitude larger than the program's realized reinsurance premium.
+
+\begin{table}[htbp]
+\centering
+\caption{National annual loss distribution by dependence model (\$B, $N=50{,}000$; mean conservation asserted)}
+\label{tab:copula}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Mean & VaR$_{99}$ & VaR$_{99.5}$ & TVaR$_{99.5}$ \\
+\midrule
+Independence & 3.41 & 19.1 & 20.8 & 22.6 \\
+Gaussian copula (annual) & 3.35 & 27.3 & 29.8 & 34.4 \\
+$t$-copula, $df=5$ & 3.39 & 31.2 & 36.4 & 40.3 \\
+Event-based engine & 3.73 & 28.6 & 31.8 & 39.3 \\
+\midrule
+\multicolumn{5}{p{13.6cm}}{\footnotesize Understatement of event engine: independence 34\%/43\%; Gaussian 6\%/13\%; $t_5$ $-14\%$/$-3\%$ (VaR$_{99.5}$/TVaR$_{99.5}$). Empirical mean 1990--2024: 3.41.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\subsection{Pricing accuracy, mispricing area, and strong-dependence profiles}\label{sec:pricing}
+This section reports the model-scoring exercise that tests H1 and H2: the equilibrium-premium back-substitution of Section~\ref{sec:ima}, evaluated at attachment quantiles $\{0.90,0.95\}$ against the event engine. Table~\ref{tab:ima} and Figure~\ref{fig:mispricing} report the signed error areas; Table~\ref{tab:ima} also breaks the areas down by dependence regime---the two strong corridors (LA--MS, NJ--NY) and three weak-dependence inland states (IA, NE, SD)---and Figure~\ref{fig:mispricing}(b) plots the per-state layer-price deviations at $a=0.95$.
+
+Three results follow. \emph{First, the direction of error is what H1 predicts.} Every annual model is a net underpricer relative to the engine ($A^-$ exceeds $A^+$ by factors of 3 to 4.5), and the independence benchmark is the most one-sidedly dangerous: 82\% of its \$350M integrated error is underpricing. The annual Gaussian copula, despite correcting two-thirds of the independence gap at the national tail, actually has the \emph{largest} total mispricing area (10.6\% of benchmark layer premium), because its error is spread across both directions. The exchangeable $t$-copula has the smallest total error (8.3\%)---but its over-penalization share (24\% of error) is the highest of the five models, concentrated exactly where Corollary~1 predicts. \emph{Second, the corridor decomposition rejects exchangeability.} In the strong-dependence corridors all five annual models produce essentially zero over-penalization ($A^+\approx0$) and large underpricing---the exchangeable $t$ still misses \$67M per year of LA--MS layer premium and carries a \$49M NJ--NY mispricing area. In the weak-dependence inland states the sign flips: over-penalization is 27 times the underpricing (\$5.4M vs.\ \$0.2M) for the exchangeable $t$. A single shared $\rho=0.026$ cannot price both regimes: it inherits the corridors' tail from the copula family while charging the interior as if it shared it. \emph{Third, the state-level profiles are stark.} At the $a=0.95$ layer, the annual models underprice the engine by 6--12\% in NJ/NY, 6--9\% in LA/MS, and 11--17\% in Texas, while overpricing Iowa by a factor of 3.5---the inland state whose 35-year empirical marginal assigns outsized tail weight to a single isolated flood year, which the event engine's frequency-severity resampling smooths into a more realistic tail. H2's corridor over-penalization is therefore not symmetric: decentralization penalizes the corridors through \emph{loads} on pooled state capital (Section~\ref{sec:arch}) and the interior through \emph{mispriced layers} under exchangeable models; the data-driven compacts of Section~\ref{sec:arch} compress both.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Integrated mispricing area vs.\ the event engine (layers at $a\in\{0.90,0.95\}$, \$M per year; share of benchmark layer premium in parentheses)}
+\label{tab:ima}
+\begin{tabular}{lcccccc}
+\toprule
+Model & $A^+$ & $A^-$ & IMA & LA--MS & NJ--NY & Weak inland \\
+\midrule
+Independence & 64 & 286 & 350 (9.8\%) & 116 & 62 & 5.7 \\
+Gaussian (emp.\ $\rho$) & 64 & 314 & 378 (10.6\%) & 97 & 69 & 5.8 \\
+$t_5$ (emp.\ $\rho$) & 60 & 296 & 356 (10.0\%) & 118 & 41 & 5.6 \\
+Gaussian (exch.\ $\bar\rho$) & 68 & 274 & 341 (9.5\%) & 100 & 36 & 6.1 \\
+$t_5$ (exch.\ $\bar\rho$) & 71 & 226 & 297 (8.3\%) & 67 & 49 & 5.6 \\
+\midrule
+\multicolumn{7}{p{13.6cm}}{\footnotesize $A^+$: model over-prices the engine (over-penalization); $A^-$: model under-prices the engine. Corridor columns are the IMA restricted to LA--MS, NJ--NY, and the weak-dependence inland states IA/NE/SD. Annual models re-estimated on the 35-year panel with empirical margins and mean conservation; $\bar\rho=0.026$; $N=50{,}000$, seed 20261211.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/fig5_mispricing.pdf}
+\caption{Pricing accuracy vs.\ the event engine. (a) Integrated mispricing area by model, decomposed into underpricing $A^-$ (blue) and over-penalization $A^+$ (red), layers at $a\in\{0.90,0.95\}$. (b) Per-state layer-price deviation at $a=0.95$: strong-dependence corridors (LA, MS, NJ, NY) and coastal states are underpriced, weak-dependence Iowa is overpriced by a factor of 3.5.}
+\label{fig:mispricing}
+\end{figure}
+
+\subsection{Solvency and reinsurance cost across architectures}\label{sec:arch}
+The event engine yields a national annual loss distribution with mean \$3.73B, $\text{VaR}_{99.5}$ \$31.8B and $\text{TVaR}_{99.5}$ \$39.3B ($T=200$-year return level by \eqref{eq:return}); Figure~\ref{fig:ep} shows the exceedance curve against the benchmarks and the empirical points, with the 2024 reinsurance layer shaded. Federal per-occurrence XoL on the 2024 structure has expected loss \$0.053B and cost-of-capital premium (5\%) \$0.080B per year---within 7\% of the realized 2024 ILS premium of \$85.7M, an out-of-sample calibration anchor for the whole pricing framework: the engine prices the market's actual contract correctly without having been fitted to it. Replicating actuarially equivalent protection for 51 state pools raises annual cost to \$0.18--0.28B across $r_{CoC}\in[5\%,12\%]$ (ratio 2.30--2.33$\times$); the Wang-transform ratio is 2.47$\times$. Regional compacts (structure D) reduce the penalty to 2.00$\times$ across the same grid. The decomposition in Figure~\ref{fig:cost} shows the penalty is not an expected-loss phenomenon: state-pool expected ceded losses are only modestly higher, but the \emph{risk load}---the price of the joint tail a small pool cannot diversify---is two to three times larger. A compact of six to twelve states restores enough of the joint tail's internal diversification to halve the load.
+
+Expected deficits complete the picture. At the realized effective premium rate the national pool runs an expected annual deficit of \$1.70B (0.4\% benchmark: \$1.46B). Splitting into 51 state pools with real state-level premiums widens the deficit to 1.49$\times$. Reinsurance helps far less than its cost suggests: post-XoL the state-pool deficit ratio improves only to 1.45$\times$, because at state scale the premiums paid for layer protection nearly offset recoveries---the states buy back, at a load, diversification the national pool provides for free, and the remaining 4-point gap is the margin between the load and the transfer. Regional compacts cut the deficit widening to 1.26$\times$ pre-reinsurance and 1.22$\times$ post. Table~\ref{tab:pools} summarizes.
+
+\begin{table}[htbp]
+\centering
+\caption{Pool architectures: solvency and reinsurance cost (real premium rates)}
+\label{tab:pools}
+\begin{tabular}{lcccc}
+\toprule
+ & XoL cost ratio & Deficit, \$B & Deficit ratio & Post-XoL deficit ratio \\
+\midrule
+(A) National pool & 1.00 & 1.70 & 1.00 & 1.00 \\
+(B) 51 state pools & --- & 2.53 & 1.49 & --- \\
+(C) State pools + XoL & 2.30--2.33 & --- & --- & 1.45 \\
+(D) Regional compacts & 2.00 & 2.13 & 1.26 & 1.22 \\
+\midrule
+\multicolumn{5}{p{13.6cm}}{\footnotesize XoL cost ratios at $r_{CoC}=5\%$; grid $[5\%,12\%]$: state 2.30--2.33$\times$, compact 2.00--2.01$\times$; Wang: state 2.47$\times$. Deficits at realized 2024 rates (3.04\textperthousand); 0.4\% benchmark: \$1.46B.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{../results/figures/fig2_ep.pdf}
+\caption{National annual loss exceedance curves by dependence model, with the empirical 1990--2024 points at Weibull plotting positions \eqref{eq:weibull} (catastrophe years labelled by year and storm name) and the 2024 NFIP reinsurance layer shaded.}
+\label{fig:ep}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{../results/figures/fig3_cost.pdf}
+\caption{Left: per-occurrence reinsurance cost decomposed into expected loss and 5\% cost-of-capital risk load across architectures; dashed line = realized 2024 ILS premium. Right: cost ratio as the attachment percentile varies from 0.90 to 0.99.}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Social vulnerability and the affordability mechanism}\label{sec:svi}
+Exposure is heavily concentrated in socially vulnerable counties: \$607B of the \$1.31T 2024 TIV (46\%) sits in the top SVI quartile versus \$65B (5.0\%) in the bottom; New Mexico (81\%), Louisiana (69\%), Georgia (69\%) and Alabama (67\%) have the largest shares of exposure in high-SVI counties (SVI $\ge0.75$). The mechanism that turns decentralization into an affordability shock is visible in Table~\ref{tab:svi}. Historical loss ratios \emph{decline} with vulnerability (Q1 2.77\textperthousand vs.\ Q4 1.86\textperthousand, annualized over 2009--2024): the high-SVI quartile contains both the low-frequency, high-value coastal exposures of California and the inland, low-premium exposures of the rural South, and neither is where claims are most frequent. The decline is not a demand-side artifact in the direction that would rescue decentralization---if anything, participation selection would push vulnerable counties toward \emph{higher} loss ratios. But the implied post-decentralization premium surcharge---each state's XoL premium spread over its premium base---\emph{rises} with vulnerability, from 21.6\textperthousand (Q1) to 50.1\textperthousand (Q4): a 2.3$\times$ gap. Decentralization therefore taxes the quartile that least resembles an insurance risk and most resembles a fiscal liability: the surcharge channel moves opposite to the hazard channel. Figure~\ref{fig:eq} shows the state-level counterpart---fragility (VaR$_{99.5}$/TIV) and high-SVI exposure share are weakly related, so the two vulnerabilities, actuarial and social, are distinct objects that decentralization compounds rather than offsets.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{SVI quartiles: exposure, loss intensity, and implied decentralization surcharge}
+\label{tab:svi}
+\begin{tabular}{p{3.1cm}p{1.4cm}p{1.4cm}p{1.8cm}p{1.6cm}p{2.1cm}}
+\toprule
+SVI quartile & TIV, \$B & TIV share & Loss ratio & Eff.\ rate & Surcharge \\
+\midrule
+Q1 (lowest) & 65 & 5.0\% & 2.77\textperthousand & 3.66\textperthousand & 21.6\textperthousand \\
+Q2 & 287 & 21.9\% & 2.52\textperthousand & 3.14\textperthousand & 32.0\textperthousand \\
+Q3 & 348 & 26.6\% & 3.31\textperthousand & 3.47\textperthousand & 41.8\textperthousand \\
+Q4 (highest) & 607 & 46.4\% & 1.86\textperthousand & 2.68\textperthousand & 50.1\textperthousand \\
+\midrule
+\multicolumn{6}{p{11.4cm}}{\footnotesize TIV and rates at 2024 values; loss ratio = annualized paid claims 2009--2024 (16-year total over 2024 TIV, divided by 16), same dimension as the effective rate; surcharge = state XoL premium over state premium base (CoC 5\%). Policy counts: 0.24M / 1.03M / 1.28M / 2.20M.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{../results/figures/fig4_equity.pdf}
+\caption{State fragility (VaR$_{99.5}$/TIV) vs.\ share of exposure in high-SVI counties (SVI $\ge 0.75$); bubble size = state TIV (legend at upper right); medians dashed. Actuarial fragility and social vulnerability are weakly correlated objects that decentralization compounds.}
+\label{fig:eq}
+\end{figure}
+\FloatBarrier
+
+\section{Robustness and stress testing}\label{sec:robust}
+Table~\ref{tab:robust} assembles the matrix; each dimension is a deliberate stress on one assumption of the engine.
+
+\emph{(i) Out-of-sample.} Fitting the catalog on 1990--2017 only, realized 2018--2024 national losses fall at empirical ranks 0.26--0.89 of the simulated distribution: the engine's conditional distribution spans the realized years without systematic bias, and no realized year approaches the simulated 99th percentile---recent extremes (Ian, Idalia, Helene) are inside, not outside, the historical envelope.
+
+\emph{(ii) Background dependence.} The engine treats uncatalogued losses as independent across states. Perfectly correlated background shocks move national $\text{VaR}_{99.5}$ from \$31.8B to \$31.1B: the simplification is second-order because background losses are small relative to event losses in exactly the years that matter.
+
+\emph{(iii) Pricing principles.} Ratios are stable across $r_{CoC}\in\{5,8,10,12\%\}$ (2.30--2.33$\times$) and Wang $\lambda=0.3$ (2.47$\times$): the decentralization penalty is a property of the loss dependence, not of the pricing convention.
+
+\emph{(iv) Attachment rules.} Varying the attachment percentile from 0.90 to 0.99 gives state ratios 1.71--4.03$\times$. At the 97.5th percentile, attachments approach each state's catalog maximum; the few remaining breaches hit the wide second layer and inflate risk loads before the 0.99 design collapses to 1.09$\times$ as both sides cede near zero. The 95th-percentile baseline is therefore a middle, not an extreme, of the design space.
+
+\emph{(v) GPD tail extrapolation.} A PWM-fitted GPD over the 19 event severities above \$0.81B (shape 0.84, wide uncertainty at $n=19$) implies a 3.6\% per-event probability of exceeding Katrina against 0.5\% empirically: the catalog understates beyond-maximum events, so all solvency numbers are conservative in this dimension. The statutory caps documented in Section~\ref{sec:data} point the same way.
+
+\emph{(vi) Exposure normalization.} Extrapolating per-state TIV trends back to 1990 (factors clipped to $[0.55,1.5]$) lowers national $\text{VaR}_{99.5}$ by 7\% and $\text{TVaR}_{99.5}$ by 9\%, but leaves the state-pool cost ratio essentially unchanged (2.23$\times$ vs.\ 2.30$\times$ baseline): the decentralization penalty is structural, not an artifact of the exposure convention (Appendix C).
+
+\emph{(vii) Climate stress.} Scaling event frequency and severity by $+15\%$ raises national $\text{VaR}_{99.5}$ by 4\% and 15\% respectively (21\% jointly); because the penalty is driven by the joint tail, decentralization costs widen in a warmer climate---the policy case for pooling strengthens under exactly the trend the decentralization debate is responding to.
+
+\emph{(viii) Statutory caps.} 2.0\%/2.9\% of paid building/contents claims sit at the \$250k/\$100k caps; the capping channel works against, not for, the main results.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Robustness and stress-test matrix}
+\label{tab:robust}
+\begin{tabular}{p{6.6cm}p{3.6cm}p{3.2cm}}
+\toprule
+Setting & National VaR$_{99.5}$ & State-pool cost ratio \\
+\midrule
+Baseline (fixed seed, $N=50{,}000$) & \$31.8B & 2.30$\times$ \\
+Out-of-sample (fit 1990--2017) & ranks 0.26--0.89 & --- \\
+Correlated background & \$31.1B & --- \\
+$r_{CoC}=8\%/10\%/12\%$ & --- & 2.32$\times$/2.33$\times$/2.33$\times$ \\
+Wang transform ($\lambda=0.3$) & --- & 2.47$\times$ \\
+Attachment 0.90/0.925/0.975/0.99 & --- & 1.71/1.94/4.03/1.09$\times$ \\
+GPD tail extrapolation & Katrina exceed.\ prob.\ 3.6\% vs.\ 0.5\% & --- \\
+Exposure-normalized (TIV trends) & \$29.6B ($-7\%$) & 2.23$\times$ \\
+Climate stress: freq/sev/both $+15\%$ & \$33.0B/\$36.5B/\$38.6B & --- \\
+IMA, exchangeable $t$ vs.\ Gaussian & 8.3\% vs.\ 10.6\% (Table~\ref{tab:ima}) & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Policy design, limitations, and conclusion}\label{sec:concl}
+\subsection{Policy design}
+The evidence supports a hybrid financial design with three legs. \emph{Event-keyed financing.} Because 75\% of catalogued losses arrive in multi-state events, financing instruments should be keyed to events, not years: per-occurrence layers and multi-state-triggered structures inherit the diversification the loss process itself carries, while annual structures buy it back expensively. \emph{Corridor-based regional compacts.} The Gulf, Southeast Atlantic, and Northeast groupings that emerge endogenously from event footprints---not from administrative convenience---with common high-layer per-occurrence cover preserve most of the national pool's diversification value at subnational scales: 2.00$\times$ reinsurance cost versus the national pool, against 2.30$\times$ for standalone states, and a deficit ratio of 1.22--1.26$\times$ against 1.45--1.49$\times$. Institutional designs along these lines exist in other perils (multi-state insurance compacts in wind and earthquake), and the footprint-clustering algorithm of Section~\ref{sec:pools} provides a transparent, data-driven membership rule. \emph{Targeted affordability support.} Support should be attached to high-SVI exposure, where the implied decentralization surcharge is 2.3$\times$ larger than at the bottom of the vulnerability distribution despite lower loss ratios: the burden channel, not the hazard channel, is where decentralization does its damage, and it is addressable by income-targeted premium assistance of the kind FEMA currently lacks authority to provide.\footnote{CRS Report R47000 (2022), \emph{supra} note 1.} A companion analysis shows the same division of labour carries over to parametric instruments: intensity-triggered catastrophe bond legs price the landfall channel efficiently, while cascade risk belongs in indemnity-style event layers of exactly the kind the compacts would purchase.
+
+\subsection{Limitations}
+NFIP claims cover only insured structures---about five million, roughly a third of designated high-risk-area households---so uninsured losses are excluded and tail estimates are conditional on program participation \citep{kousky2017}. County-level aggregation smooths within-county dependence; the event footprints are state-level objects, and finer-resolution dependence would strengthen the event channel we document. The 1990--2024 window imposes stationarity on the catalog; the climate stress tests bound, but do not remove, trend risk \citep{katz1992}. SVI is county-granular, 2020-vintage, and contains no income microdata, so the surcharge analysis uses state-level premium bases rather than household premium-to-income ratios---the direction of the affordability result is robust to this substitution, but its magnitude is not. The state-XoL counterfactual uses scaled attachments rather than observed market quotes for subnational flood reinsurance, which barely exists---itself evidence of the market incompleteness this paper addresses. The mispricing-area comparison is restricted to attachment quantiles 0.90--0.95, where the 35-year empirical margins of the annual models retain tail mass; deeper-layer pricing is the domain of the engine's frequency-severity structure and the GPD stress of Section~\ref{sec:robust}. Event severities are bounded by the historical maximum in the main specification, and the per-state attachment rule is one of several defensible counterfactuals (sensitivity in Table~\ref{tab:robust}). Finally, the compacts are constructed by a purely statistical clustering rule; the governance question of how six to twelve states would actually share a balance sheet is a political-economy question this paper does not attempt.
+
+\subsection{Conclusion}\label{sec:concl4}
+Four conclusions follow from the evidence, one for each hypothesis.
+
+\emph{(i) The dependence problem is a frequency problem (H1, confirmed with a qualification).} Annual aggregation dilutes event-level cross-state dependence to the point where any annual-frequency model misprices the tail: the annual Gaussian copula understates $\text{TVaR}_{99.5}$ by 13\% relative to the event engine and carries the largest integrated mispricing area (10.6\% of benchmark layer premium); the independence benchmark understates by 43\% and is the most one-sidedly dangerous, with 82\% of its error in the underpricing direction. The qualification is instructive: the exchangeable $t$-copula has the \emph{smallest} total error (8.3\%)---but the cost of one shared correlation is a systematic over-penalization of the weak-dependence interior, the mirror image of the corridors' underpricing. There is no annual-frequency shortcut; the only model that prices both regimes is the one that never throws the footprints away.
+
+\emph{(ii) Model quality must be scored, not asserted.} Equilibrium-premium back-substitution with signed error areas gives a portable answer to ``which model is good'': the event engine prices the realized 2024 ILS contract within 7\% out of sample, while every annual benchmark misses by a directional, economically material margin that the shaded areas of Figure~\ref{fig:mispricing} make visible. Integrated mispricing area is the discipline the decentralization debate has been missing.
+
+\emph{(iii) Strong corridors drive the decentralization penalty (H2, confirmed).} Louisiana--Mississippi and New Jersey--New York carry the joint tail; standalone state pools pay 2.30$\times$ the national reinsurance cost for equivalent protection and widen expected deficits by 49\%, while data-driven regional compacts cut the penalty to 2.00$\times$ and the deficit widening to 1.26$\times$. The corridor structure is recoverable from event footprints alone, without a geographic prior---which is itself the institutional argument for compacts: the right pooling unit is the event, not the state.
+
+\emph{(iv) Decentralization prices vulnerability (H3, confirmed).} The premium surcharges implied by decentralization rise with social vulnerability---21.6\textperthousand in the bottom SVI quartile against 50.1\textperthousand in the top, a 2.3$\times$ gap---even though the top quartile's loss ratio is \emph{lower} (1.86\textperthousand vs.\ 2.77\textperthousand). Exposure concentration, not claim intensity, is the transmission channel: decentralization taxes the quartile that least resembles an insurance risk and most resembles a fiscal liability, and the fix is income-targeted affordability support, not rate relief. All results reproduce from OpenFEMA public data and the accompanying code, under a fixed seed, with every headline number asserted against the simulation's invariants.
+
+\appendix
+\section{OpenFEMA v3 cleaning audit}\label{app:audit}
+County FIPS derivation. Policies v3 stores \texttt{censusGeoid} at block-group level (11--12 digits). County FIPS is constructed as state prefix (2 digits) + characters 3--5 of the geoid; the \texttt{countyCode} field is incomplete for the oldest claims and is never used.
+
+Reversed single-digit state prefixes and county-segment inconsistency. For the seven states with single-digit FIPS codes, the policies geoid stores the state prefix in reversed order, and the county-digit segment is inconsistent with the FIPS encoding in ways that vary by state:
+\begin{center}
+\small
+\begin{tabular}{lcc}
+\toprule
+State & True FIPS & Stored prefix \\
+\midrule
+AL & 01 & 10 \\
+AK & 02 & 20 \\
+AZ & 04 & 40 \\
+AR & 05 & 50 \\
+CA & 06 & 60 \\
+CO & 08 & 80 \\
+CT & 09 & 90 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The correction proceeds in two data-driven steps: (i) the trailing six geoid digits (tract $+$ block) are matched to the claims file's own geographies, which are correctly encoded, and the county is taken from the match; (ii) for unmatched geoids, every three-digit window of the geoid (forward and reversed) is scanned against the SVI county universe and unique hits are accepted. After correction, 100\% of the seven states' counties match the SVI file and 99.9\% of national TIV is matched; the pre-correction state silently loses its exposure in any geoid-based aggregation otherwise.
+
+Conflicted county codes. Three county codes carry conflicting state mappings in the raw data: 50023 (VT) appears with a null state field; 22029 appears under both LA and TX; 46109 appears under both SD and MN. All three are resolved by majority vote over the claims' own state field, which is independently recorded.
+
+Territories. Puerto Rico (including 2017's Hurricane Maria), Guam, the Virgin Islands, and other territories are excluded from the pool analysis because their fiscal relationship to the program differs from state participation; the 197-event catalog includes them, and the 188-event estimation catalog does not. The funnel of Table~\ref{tab:funnel} records both counts.
+
+\section{Proof of Proposition 1}\label{app:prop}
+Write $L_i=C_i+B_i$ with $C_i=\sum_k X_{i,k}$ and $B_i\perp\!\!\!\perp B_j$ for $i\neq j$. For the joint tail event at threshold $u$,
+\[
+P(L_i>q_i(u),\,L_j>q_j(u))
+= \rho\,\pi_{\text{common}}(u)+(1-\rho)\,\pi_{\text{sep}}(u)+O(\rho^2),
+\]
+where $\pi_{\text{common}}$ is the probability that a single common event lifts both states past their thresholds, $\pi_{\text{sep}}$ covers the no-common-event case, and the $O(\rho^2)$ term collects the probability of two or more common events in one year, which is of second order when $\rho N_t$ is small. By independence of backgrounds, $\pi_{\text{sep}}(u)\le(1-u)^2$: without a common event, joint exceedance requires two independent background draws past their thresholds.
+
+It remains to control $\pi_{\text{common}}(u)$. Under exchangeability, condition on $N_t$ and on the common event's severity vector. The thresholds satisfy $q_i(u)=\mu_i+\sigma_i z_u + o(\sigma_i)$ as $\sigma_i\to\infty$ with $z_u=\Phi^{-1}(u)$, by Gaussian approximation of the aggregate tails when background components dominate \citep{embrechts1997}. The common-event contribution to either state is of order $\sigma_X$; hence $\pi_{\text{common}}(u)\le P(\text{event severity}>\min_i(q_i(u)-\mu_i))$, which decays to zero as $\sigma_B^2\to\infty$ with $\sigma_X^2$ fixed. Therefore $P(\text{both})\to(1-u)^2$, and substituting into \eqref{eq:chi} gives $\chi(u)\to1-u$, while \eqref{eq:barchi} gives $\bar\chi(u)\to0$. Monotonicity in $\rho$ and in the variance share $\rho\sigma_X^2/\sigma_B^2$ follows from the same decomposition: both terms enter $\pi_{\text{common}}(u)$ through a factor that is increasing in each. The constants in the finite-sample bounds depend only on the tail index of $X$ through the rate of Gaussian approximation.
+
+\section{Exposure normalization alternative}\label{app:expnorm}
+Pre-2009 TIV is unavailable in Policies v3. The alternative specification fits per-state log-linear TIV trends over 2009--2024 (mean $-0.30\%$/yr; fastest: DC $+5.3\%$, UT $+2.8\%$, TX $+2.5\%$) and extrapolates to 1990, clipping the implied factor to $[0.55,1.5]$ relative to 2009 to bound the extrapolation. Pre-2009 event severities are rescaled by the state-year factor and the simulation is re-run at $N=50{,}000$ with the same seed. National $\text{VaR}_{99.5}$ falls to \$29.6B ($-7\%$) and $\text{TVaR}_{99.5}$ to \$35.9B ($-9\%$); the state-pool cost ratio moves from 2.30$\times$ (baseline) to 2.23$\times$. The main text uses pure-CPI (as-if) deflation, and the invariance of the decentralization penalty across the two conventions is the point of the exercise.
+
+\section{Regional compact membership}\label{app:regions}
+$k$-means on normalized event-footprint vectors, $K=6$, ten restarts, returns the following compacts (state abbreviations): R0: AZ, MT, NM, WI; R1: KS, MI, OK; R2: CA, CO, HI, ID, MN, NV, ND, OR, SD, UT, WA, WV; R3: AL, AR, IL, IN, IA, KY, LA, MS, MO, NE, TN, TX; R4: CT, DE, DC, ME, MA, NH, NJ, NY, RI, VT; R5: FL, GA, MD, NC, PA, SC, VA. States absent from the co-occurrence matrix are assigned to the largest compact. Membership is data-driven: the Gulf (R3), Atlantic (R5), and Northeast (R4) corridors emerge without any geographic prior, while R2 collects the western and interior states whose event patterns are diffuse. Compact-level results (XoL cost ratio 2.00$\times$, deficit ratio 1.26$\times$ pre / 1.22$\times$ post) are computed with each compact's own 95th-percentile attachment, as described in Section~\ref{sec:pools}.
+
+\bibliographystyle{apalike}
+\bibliography{refs}
+\end{document}

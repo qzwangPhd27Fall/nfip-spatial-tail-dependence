@@ -1,0 +1,10 @@
+data/
+venv/
+__pycache__/
+*.pyc
+*.log
+*.blg
+*.aux
+*.out
+*.xdv
+.DS_Store
